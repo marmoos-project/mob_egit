@@ -31,6 +31,15 @@ they all have to pass:
 $ mix format --check-formatted
 $ mix compile --warnings-as-errors
 $ mix test
+$ MIX_ENV=dev mix docs --warnings-as-errors
+```
+
+With the submodules (see below), CI also builds the Hex package and checks it.
+Run this after a change to `package` in `mix.exs`, to the manifest or to a
+submodule:
+
+```console
+$ MIX_ENV=dev mix run --no-start scripts/check_package.exs
 ```
 
 ## Changing the native build

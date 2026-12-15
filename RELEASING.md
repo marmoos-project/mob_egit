@@ -46,6 +46,7 @@ $ MIX_ENV=dev mix run --no-start -e 'IO.inspect(MobDev.Plugin.Verify.verify_plug
    installation.
 5. In `CHANGELOG.md`, rename `Unreleased` to the version and its date, open a new
    `Unreleased`, and update the links at the end.
-6. Commit, push to `master`, and wait for CI.
+6. Commit, push to `master`, and wait for CI. Its package job checks what Hex
+   would receive: the signature, the files, the licences and the size.
 7. `git tag -a v<version> -m "mob_egit <version>"`, then
    `git push origin v<version>`.

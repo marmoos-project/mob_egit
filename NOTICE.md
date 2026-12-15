@@ -33,7 +33,7 @@ libgit2 contains code of other origins. This is what the build compiles:
 | Code | Where, in `vendor/libgit2` | Licence | Text |
 |---|---|---|---|
 | xdiff, by Davide Libenzi and others | `deps/xdiff` | LGPL-2.1-or-later | `COPYING` |
-| xdiff's histogram diff, from JGit, © Google Inc. | `deps/xdiff/xhistogram.c` | Eclipse Distribution License 1.0 (BSD-3-Clause) | [below](#eclipse-distribution-license-10) |
+| xdiff's histogram diff, from JGit, © Google Inc. | `deps/xdiff/xhistogram.c` | Eclipse Distribution License 1.0 (BSD-3-Clause) | [below](#eclipse-distribution-license) |
 | llhttp, © Fedor Indutny | `deps/llhttp` | MIT | `COPYING` |
 | SHA1DC, © Marc Stevens, Dan Shumow | `src/util/hash/sha1dc` | MIT | `COPYING` |
 | SHA-256 of RFC 6234, © IETF Trust | `src/util/hash/rfc6234` | BSD-3-Clause | `COPYING` |
@@ -73,7 +73,7 @@ For an app whose own source is closed, get advice on the relinking part.
 
 ## Texts
 
-### Eclipse Distribution License 1.0
+### Eclipse Distribution License
 
 For `deps/xdiff/xhistogram.c`:
 

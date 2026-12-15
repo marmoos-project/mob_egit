@@ -1,8 +1,22 @@
 defmodule MobEgit.Application do
-  @moduledoc false
-  # Started by Mob at boot like every activated plugin's application
-  # (Mob.Plugins.start/1), after egit's own: egit is a dependency, so OTP
-  # starts it first. Supervises nothing; it only plugs Mob into egit.
+  @moduledoc """
+  Connects egit to Mob when the app starts.
+
+  Mob starts it with the `:mob_egit` plugin, after egit itself. There is nothing
+  to call. It does two things:
+
+  - It sets `MobEgit.Network` as egit's network hook. An app that has its own
+    keeps it, if its configuration names it:
+
+        config :egit, network: MyApp.Network
+
+  - On Android 14 and later, it has libgit2 check certificates against the CA
+    store that the system updates (`/apex/com.android.conscrypt/cacerts`), and no
+    longer against the one that came with the device
+    (`/system/etc/security/cacerts`). If that fails, it logs a warning and the
+    second one stays.
+  """
+  # Supervises nothing.
   use Application
 
   require Logger

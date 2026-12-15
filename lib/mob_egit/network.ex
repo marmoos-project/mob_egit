@@ -1,20 +1,31 @@
 defmodule MobEgit.Network do
   @moduledoc """
-  `Egit.Network` on Mob: the network is available while the app is in the
-  foreground (`Mob.Device.foreground?/0`), and becomes available again when
-  the app does (`{:mob_device, :did_become_active}`).
+  Tells egit when the phone can use the network.
 
-  Android cuts background apps off the network: with the screen locked or
-  the app not in front, every DNS lookup fails.
+  Android cuts an app off the network when it isn't in front, or when the screen
+  is locked: every DNS lookup then fails. So the network counts as available
+  while the app is in the foreground (`Mob.Device.foreground?/0`).
 
-  `Mob.Device` sends its events to the process that subscribed, so
-  `subscribe/0` starts a relay that subscribes in the caller's place and
-  turns `:did_become_active` into `{:egit_network, :available}`. The relay
-  stops with `unsubscribe/0` or when the caller exits; `Mob.Device` drops
-  its subscription when it stops.
+  This module implements egit's `Egit.Network` behaviour, and
+  `MobEgit.Application` sets it up. An app doesn't call it, but sees what it does
+  in egit's messages. A clone, fetch, pull or push that can't reach its host while
+  the app is in the background is answered
 
-  Without Mob (a host), the network is always available and `subscribe/0`
-  fails.
+      {:egit, repo, {:fetch, :deferred}}
+
+  and runs again once the app is active. A second message then brings its
+  result. The operation waits in memory: it is lost if the system ends the app.
+
+  ## How it follows the app
+
+  `Mob.Device` sends its events to the process that subscribed. `subscribe/0`
+  starts a process that subscribes for the caller, and turns
+  `{:mob_device, :did_become_active}` into the message egit waits for,
+  `{:egit_network, :available}`. It stops with `unsubscribe/0`, or when the caller
+  exits.
+
+  Without Mob, on a computer, the network is always available and `subscribe/0`
+  returns an error.
   """
   @behaviour Egit.Network
 

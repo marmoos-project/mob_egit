@@ -1,25 +1,36 @@
 defmodule MobEgit do
   @moduledoc """
-  egit on Mob: libgit2 compiled into the app for Android and iOS, and egit's
-  Elixir layer (`Egit`) told when the app can use the network.
+  Git repositories on the device, for a [Mob](https://hexdocs.pm/mob) app.
 
-  - `MobEgit.Application` starts when Mob starts the `:mob_egit` plugin. It
-    sets `MobEgit.Network` as egit's network hook (`Egit.Network`) and, on
-    Android 14 and later, points libgit2 at the updatable CA store.
-  - `MobEgit.Network` holds network operations while the app is in the
-    background (Android cuts background apps off the network), and runs
-    them again when the app becomes active.
-  - `path/1` says where a repository lives on the device.
+  mob_egit is a Mob plugin: it compiles libgit2 into the app, and tells egit,
+  the binding to it, when the phone can use the network. The git operations
+  are egit's own: `Egit.clone/3`, `Egit.commit/2`, `Egit.push/4`... See the
+  [README](README.md) for the installation and an example.
 
-  Mob is reached through `apply/3`: mob_egit compiles and runs without Mob
-  (on a host, the network is always available), and ties itself to no Mob
-  version.
+  An app calls one function of this package, `path/1`. The rest works by itself
+  once the plugin is activated:
+
+  - `MobEgit.Application` sets the network hook and the CA store when Mob starts
+    the plugin.
+  - `MobEgit.Network` is that hook. It holds the network operations that fail
+    while the app is in the background, and has them run again when the app is
+    active.
+
+  It compiles and runs without Mob too, in tests on a computer for instance: the
+  network is then always available, and `path/1` raises.
   """
 
   @doc """
-  Where to keep a repository named `name`: `<documents>/git/<name>`, the
-  documents directory being `Mob.Storage.dir(:documents)`. Never put one
-  under `MOB_BEAMS_DIR`: a deploy replaces it.
+  Where to keep a repository named `name`: `git/<name>`, in the app's documents
+  directory (`Mob.Storage.dir(:documents)`).
+
+      {:ok, repo} = Egit.init(MobEgit.path("notes"))
+
+  Files there last until the app is uninstalled. Don't keep a repository in the
+  directory of the app's code (`MOB_BEAMS_DIR`): a deploy replaces it.
+
+  Raises an `ArgumentError` without Mob, on a computer: give egit a full path
+  there.
   """
   @spec path(String.t()) :: Path.t()
   def path(name) do

@@ -89,9 +89,10 @@ signature lists the manifest, the 5 files of `c_src/` and 560 files under
 `vendor/`. Check it in a fresh clone with its submodules, with
 `MobDev.Plugin.Verify.verify_plugin("<clone>")`.
 
-### 1.3 After a libgit2 bump: `mix mob_egit.gen_sources`
+### 1.3 After a libgit2 bump: the `mob_egit.gen_sources` task
 
-`lib/mix/tasks/mob_egit.gen_sources.ex` runs libgit2's own CMake configure
+This Mix task is in the repository only, not in the Hex package, as it needs
+libgit2's whole checkout. `lib/mix/tasks/mob_egit.gen_sources.ex` runs libgit2's own CMake configure
 for Android arm64 with the plugin's options (`@cmake_options` in the task,
 the one place they are kept), and:
 
@@ -188,5 +189,8 @@ system.
   declares no `selftest:` module, and a later mob_dev makes it an error. A
   demo screen (clone over HTTPS, show the log) was planned too.
 - **Distribution.** A `github:` dependency with `submodules: true` works. Hex
-  can't carry submodules, so a Hex package has to hold the vendored sources:
-  see [open-source.md](open-source.md).
+  can't carry submodules, so the package holds the vendored sources themselves,
+  only the directories the build reads (`package` in `mix.exs`): 2.5 MB
+  compressed, 12 MB unpacked. The signature covers the same files in both, so
+  one signature serves both. `scripts/check_package.exs` checks the package, as a
+  missing directory would only show in a user's build.

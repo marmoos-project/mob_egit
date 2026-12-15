@@ -121,7 +121,8 @@ environment.
 - [CHANGELOG.md](CHANGELOG.md): what each version changes, with the versions of
   libgit2 and mbedTLS it contains.
 - [docs/design.md](docs/design.md): how it is built.
-- [CONTRIBUTING.md](CONTRIBUTING.md): running the tests, proposing a change.
+- [CONTRIBUTING.md](https://github.com/marmoos-project/mob_egit/blob/master/CONTRIBUTING.md):
+  running the tests, proposing a change.
 
 ## License
 

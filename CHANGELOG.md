@@ -24,7 +24,8 @@ What 0.1.0, the first version, will provide.
   is active.
 - The updatable CA store of Android 14 and later, used when it exists.
 - `MobEgit.path/1`, where to keep a repository on the device.
-- `mix mob_egit.gen_sources`, for maintainers: the list of libgit2's sources,
-  after a new version of it.
+- The `mob_egit.gen_sources` Mix task, for maintainers: the list of libgit2's
+  sources, after a new version of it. It is in the repository only, not in the
+  package.
 
 [Unreleased]: https://github.com/marmoos-project/mob_egit/commits/master
