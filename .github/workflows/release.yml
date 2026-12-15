@@ -1,0 +1,130 @@
+name: Release
+
+# A tag v<version> is checked, published on Hex, then released on GitHub
+# (RELEASING.md). Hex holds what this publishes until a maintainer approves it.
+#
+# This workflow can publish, so:
+# - its actions are pinned by commit;
+# - no secret is stored: Hex accepts the identity GitHub gives the publish job
+#   (https://hex.pm/docs/workload-identity). HEX_API_KEY would take precedence
+#   over it: never set it here;
+# - the plugin's signature is verified here, never made: the key stays out of CI.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  check:
+    name: Tag and changelog
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: "29"
+          elixir-version: "1.20"
+
+      - name: Check the tag and the changelog
+        run: elixir scripts/check_release.exs "$TAG"
+
+  # The tests, the docs, and the package check.
+  ci:
+    name: CI
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish on Hex
+    needs: ci
+    runs-on: ubuntu-26.04
+    # Both are named in the package's settings on hex.pm, with this file.
+    environment: hex
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # ex_doc, for the docs published with the package, is a :dev dependency.
+      MIX_ENV: dev
+
+    steps:
+      # With the submodules: the package holds their sources.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      # Already there for the first version, published by hand, and when a
+      # failed run is started again.
+      - name: Look for the version on Hex
+        id: hex
+        run: |
+          url="https://hex.pm/api/packages/mob_egit/releases/${TAG#v}"
+          status=$(curl --silent --show-error --retry 3 --output /dev/null --write-out '%{http_code}' "$url")
+          case "$status" in
+            200) echo "published=true" >> "$GITHUB_OUTPUT"
+                 echo "::notice::${TAG#v} is already on Hex: not published again" ;;
+            404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
+            *)   echo "::error::hex.pm answered $status for $url"; exit 1 ;;
+          esac
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        if: steps.hex.outputs.published == 'false'
+        with:
+          otp-version: "29"
+          elixir-version: "1.20"
+
+      # No cache: what is published is built from what mix.lock names, and not
+      # from what another run left.
+      - name: Install dependencies
+        if: steps.hex.outputs.published == 'false'
+        run: mix deps.get --check-locked
+
+      # Fails too when a submodule is missing.
+      - name: Verify the plugin's signature
+        if: steps.hex.outputs.published == 'false'
+        run: mix run --no-start -e ':ok = MobDev.Plugin.Verify.verify_plugin(File.cwd!())'
+
+      - name: Publish the package and its docs
+        if: steps.hex.outputs.published == 'false'
+        run: mix hex.publish --yes
+
+  release:
+    name: Release on GitHub
+    needs: publish
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: "29"
+          elixir-version: "1.20"
+
+      - name: Write the release from the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          elixir scripts/check_release.exs "$TAG" > "$RUNNER_TEMP/notes.md"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$TAG" --verify-tag --title "mob_egit ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
