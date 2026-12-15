@@ -10,11 +10,9 @@ needs:
 - the Mob side of egit's Elixir layer: the network hook, the Android CA
   store, and where repositories live.
 
-It depends on the marmoos-project fork of
-[saleyn/egit](https://github.com/saleyn/egit), by commit, until upstream
-releases the NIF work and the Elixir layer offered to it (marmoos_doc's
-`plans/egit-upstream.md`, workstream 28). An app depending on mob_egit
-overrides egit with the same commit.
+It depends on a fork of [saleyn/egit](https://github.com/saleyn/egit), by
+commit, until upstream releases the NIF work and the process layer offered to
+it. An app that depends on egit itself too uses the same commit.
 
 ## 1. The native build
 
@@ -146,8 +144,8 @@ fails, so nothing is held.
 
 ## 3. Checked on devices
 
-On the Pixel 7 (Android 17), through marmoos_app, before the move out of
-egit (the same files):
+Checked on a Pixel 7, Android 17, when these files were still part of egit (the
+same manifest and C sources):
 
 - `libgit.a` (arm64) is 4.8 MB, the stripped arm64 app library 11.8 MB
   with egit, libgit2 and mbedTLS in it. `llvm-readelf --dyn-syms` shows
@@ -160,9 +158,18 @@ egit (the same files):
 - With the app in the background, a clone and a fetch were `:deferred`,
   then `:ok` once the phone was woken.
 
-Not checked yet: anything on iOS (the first build is marmoos_app's
-simulator job), credentials against a private remote, and a build of
-mob_egit itself in an app (28.13).
+Checked with mob_egit itself, on an arm64 tablet, Android 13:
+
+- `git_nif_init` once in the app library, exported.
+- A clone from GitHub over HTTPS, 2.5 s. A push to a test server over HTTPS,
+  refused while the server's CA was unknown, accepted once it was set.
+
+Compiled only: Android arm32 and x86_64.
+
+**iOS has not been built with mob_egit.** The C sources did compile for iOS
+devices and simulators when they were part of egit, but no git operation has
+been checked there. Nor have credentials against a private remote, on either
+system.
 
 ## 4. Risks and open items
 
@@ -180,7 +187,6 @@ mob_egit itself in an app (28.13).
 - **No self-test.** `mix mob.validate_plugin` warns that the manifest
   declares no `selftest:` module, and a later mob_dev makes it an error. A
   demo screen (clone over HTTPS, show the log) was planned too.
-- **Distribution.** A `github:` dependency with `submodules: true` works;
-  Hex can't carry submodules, and publishing there would mean shipping the
-  vendored sources (size, the notices of libgit2's GPLv2 with linking
-  exception and mbedTLS's Apache-2.0).
+- **Distribution.** A `github:` dependency with `submodules: true` works. Hex
+  can't carry submodules, so a Hex package has to hold the vendored sources:
+  see [open-source.md](open-source.md).

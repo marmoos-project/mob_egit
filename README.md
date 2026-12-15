@@ -1,46 +1,130 @@
 # mob_egit
 
-[egit](https://github.com/saleyn/egit) (libgit2 for Erlang and Elixir) as a
-[Mob](https://hexdocs.pm/mob) plugin: libgit2 compiled into the app for
-Android and iOS, with HTTPS (mbedTLS on Android, SecureTransport on iOS),
-and egit's Elixir layer told when the app is cut off the network.
+Git repositories in a [Mob](https://hexdocs.pm/mob) app: clone, commit, fetch
+and push from the phone itself, over HTTPS.
 
-## Use
+mob_egit is a Mob plugin. It compiles [libgit2](https://libgit2.org) into your
+app, through [egit](https://github.com/saleyn/egit), its Erlang and Elixir
+binding. There is nothing to install on the device, and no `git` command is
+needed. It also takes care of what a phone changes:
 
-In a Mob app's `mix.exs`, beside egit (the same commit as mob_egit's own
-`mix.lock`):
+- **The network goes away in the background.** Android cuts off an app that
+  isn't in front. A network operation that fails for that reason waits, and
+  runs again when the app is back.
+- **Certificates** are checked against the system's CA store, the updatable one
+  on Android 14 and later.
+- **Repositories need a place that lasts.** `MobEgit.path/1` gives one in the
+  app's documents directory.
+
+## Installation
+
+It isn't on Hex yet: depend on a commit.
+
+1. Add the dependency to `mix.exs`, then run `mix deps.get`. egit comes with it.
+
+   ```elixir
+   {:mob_egit, github: "marmoos-project/mob_egit", ref: "67c7318", submodules: true}
+   ```
+
+   `submodules: true` fetches the sources of libgit2 and mbedTLS, about 450 MB
+   on disk. Without them the plugin's signature doesn't verify, and Mob
+   refuses to build it.
+
+2. Activate the plugin in `mob.exs`, beside those you already have:
+
+   ```elixir
+   config :mob, :plugins, [:mob_egit]
+   ```
+
+3. Trust its key with `mix mob.plugin.trust mob_egit`. Check that the
+   fingerprint it shows is this one:
+
+   ```text
+   ed25519:WqGktxmbFzk4MvNFFDFHQ2xGoQghWeTQ0n7dTvZPJcg=
+   ```
+
+Then rebuild the native app: `mix mob.deploy --native`.
+
+## Example
+
+A screen that clones a repository the first time, and opens it afterwards:
 
 ```elixir
-{:mob_egit, github: "marmoos-project/mob_egit", ref: "…", submodules: true},
-{:egit, github: "marmoos-project/egit", ref: "…", override: true}
+defmodule MyApp.NotesScreen do
+  use Mob.Screen
+
+  @url "https://github.com/octocat/Hello-World.git"
+
+  def mount(_params, _session, socket) do
+    path = MobEgit.path("hello")
+
+    status =
+      case Egit.open(path) do
+        {:ok, _repo} ->
+          "Ready"
+
+        {:error, _reason} ->
+          {:ok, _repo} = Egit.clone(@url, path)
+          "Cloning…"
+      end
+
+    {:ok, Mob.Socket.assign(socket, :status, status)}
+  end
+
+  def render(assigns) do
+    ~MOB"""
+    <Column padding={:space_md}>
+      <Text text={assigns.status} />
+    </Column>
+    """
+  end
+
+  def handle_info({:egit, _repo, {:clone, result}}, socket) do
+    status =
+      case result do
+        :ok -> "Ready"
+        # The app is in the background. The clone runs again when it is back,
+        # and a second message brings its result.
+        :deferred -> "Waiting for the network"
+        {:error, reason} -> "Failed: #{inspect(reason)}"
+      end
+
+    {:noreply, Mob.Socket.assign(socket, :status, status)}
+  end
+end
 ```
 
-`submodules: true` fetches the vendored libgit2 and mbedTLS, which the
-signature covers: without them the build refuses the plugin as tampered
-with. Then, in `mob.exs`, activate `:mob_egit` and trust its key
-(`mix mob.plugin.trust mob_egit`).
+`Egit.clone/3` returns at once, and its result arrives as a message. So do those
+of `Egit.fetch/3`, `Egit.pull/3` and `Egit.push/4`. Local operations, such as
+`Egit.add/2` and `Egit.commit/2`, return their result. The documentation of the
+`Egit` module covers credentials, progress and errors.
 
-Use egit through `Egit` (`Egit.clone/3`, `Egit.fetch/3`, …). A network
-operation started while the app is in the background is answered
-`{:egit, repo, {op, :deferred}}`, and runs again when the app becomes
-active. `MobEgit.path/1` says where to keep a repository.
+## Supported targets
 
-## Develop
+| Target | State |
+|---|---|
+| Android arm64 | Works: clone, fetch and push over HTTPS checked, on an Android 13 tablet and an Android 17 phone |
+| Android arm32, x86_64 | Compiles, not run on a device |
+| iOS | **Not built yet.** The manifest is ready for it, but no git operation has run on iOS |
 
-    mix deps.get
-    mix test
+Mob builds for Android 9 (API 28) and iOS 17 or later. SSH remotes are not
+supported.
 
-The tests run on a host, against stand-ins for `Mob.Device` and
-`Mob.Storage`; the ones through `Egit.Repo` need egit's host NIF, which egit
-builds in the test build against the system libgit2 (`libgit2-dev`,
-`pkg-config`).
+On your computer, `MobEgit.path/1` raises, as it needs a device: give `Egit` a
+full path there. egit builds its library for your computer in `MIX_ENV=test`
+only, against the system's libgit2 (`libgit2-dev` and `pkg-config` on Debian and
+Ubuntu). Set `EGIT_HOST_NIF=0` to skip that, or `1` to build it in every
+environment.
 
-After changing the manifest, `c_src/` or a submodule, re-sign:
-`MIX_ENV=dev mix mob.plugin.sign`, with both submodules checked out. See
-[docs/design.md](docs/design.md) for the build, what the signature covers,
-and `mix mob_egit.gen_sources`.
+## More
+
+- [CHANGELOG.md](CHANGELOG.md): what each version changes, with the versions of
+  libgit2 and mbedTLS it contains.
+- [docs/design.md](docs/design.md): how it is built.
+- [CONTRIBUTING.md](CONTRIBUTING.md): running the tests, proposing a change.
 
 ## License
 
-The vendored libgit2 is GPLv2 with a linking exception, mbedTLS Apache-2.0;
-egit itself is Apache-2.0.
+mob_egit is under [Apache-2.0](LICENSE). The libraries compiled into your app
+have their own licences, libgit2's being GPL-2.0 with an exception for linking.
+[NOTICE.md](NOTICE.md) lists them, with what your app has to reproduce.

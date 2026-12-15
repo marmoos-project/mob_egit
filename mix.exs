@@ -29,10 +29,10 @@ defmodule MobEgit.MixProject do
 
   defp deps do
     [
-      # The marmoos-project fork of saleyn/egit, until upstream releases its
-      # NIF work and Elixir layer: the manifest compiles its c_src/git.cpp,
-      # and MobEgit implements its Egit.Network. An app depending on both
-      # overrides egit with the same commit.
+      # A fork of saleyn/egit, until upstream releases its NIF work and
+      # Elixir layer: the manifest compiles its c_src/git.cpp, and MobEgit
+      # implements its Egit.Network. An app depending on both uses the same
+      # commit.
       {:egit, github: "marmoos-project/egit", ref: "74480c9"},
       # mix mob.validate_plugin / mob.plugin.sign. Dev-only: never part of
       # an app's dependency tree.

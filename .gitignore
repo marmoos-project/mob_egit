@@ -4,3 +4,7 @@
 *.ez
 erl_crash.dump
 /tmp/
+
+# Local settings of editors and of Claude Code
+/.vscode/
+/.claude/
